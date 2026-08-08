@@ -1,5 +1,5 @@
 Name:           cockpit-ctop
-Version:        1.1.5
+Version:        1.1.6
 Release:        1%{?dist}
 Summary:        btop-style system monitor for Cockpit
 License:        Apache-2.0
@@ -23,6 +23,9 @@ cp -r %{_sourcedir}/ctop/manifest.json %{_sourcedir}/ctop/index.html \
 %{_datadir}/cockpit/ctop
 
 %changelog
+* Sat Aug 09 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.1.6-1
+- Fix self-update never restarting Cockpit: the backgrounded restart was killed when the update stream channel closed, so the new version was installed but never took effect. Detach the restart via systemd-run so it survives.
+
 * Sat Aug 09 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.1.5-1
 - Fix the box headers (mem, proc, ...) being clipped/unreadable at the top of the middle columns; the v1.1.4 release shipped before this fix landed
 

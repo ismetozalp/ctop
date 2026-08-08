@@ -75,13 +75,21 @@ export class Updater {
       ? 'curl -fsSL -o "$Z" ' + shq(asset.browser_download_url)
       : "env GH_PROMPT_DISABLED=1 gh release download " + shq(rel.tag) + " -R " + shq(this.repo) +
         " --pattern 'ctop-*.zip' --clobber -O \"$Z\"";
+    // The restart MUST be detached from this stream channel: when the command
+    // finishes the channel closes and Cockpit SIGTERMs the whole process group,
+    // which would kill a plain `(... ) &` before it ever restarts Cockpit (the
+    // update then silently "doesn't take"). systemd-run hands the job to systemd
+    // (PID 1), so it survives the channel close; setsid is a non-systemd fallback.
+    const restart = "sleep 1; systemctl restart cockpit || systemctl restart cockpit.socket";
     const cmd =
       'set -e; T=$(mktemp -d); Z="$T/ctop.zip"; ' + dl + "; " +
       'unzip -oq "$Z" -d "$T"; ' +
       'D=$(dirname "$(find "$T" -name Makefile -path "*/ctop/*" | head -1)"); [ -n "$D" ] || D="$T/ctop"; ' +
       'make -C "$D" install; rm -rf "$T"; ' +
       'echo "Installed. Restarting Cockpit…"; ' +
-      "(sleep 2; systemctl restart cockpit || systemctl restart cockpit.socket) >/dev/null 2>&1 &";
+      "if command -v systemd-run >/dev/null 2>&1; then " +
+      "systemd-run --no-block --collect sh -c " + shq(restart) + " >/dev/null 2>&1; " +
+      "else setsid sh -c " + shq(restart) + " </dev/null >/dev/null 2>&1 & fi";
     const ch = window.cockpit.channel({ payload: "stream", spawn: ["sh", "-c", cmd], superuser: "require", err: "out" });
     ch.addEventListener("message", (_e, d) => onData(typeof d === "string" ? d : new TextDecoder().decode(d)));
     ch.addEventListener("close", (_e, opts) => onClose(opts || {}));
