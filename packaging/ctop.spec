@@ -1,5 +1,5 @@
 Name:           cockpit-ctop
-Version:        1.1.4
+Version:        1.1.5
 Release:        1%{?dist}
 Summary:        btop-style system monitor for Cockpit
 License:        Apache-2.0
@@ -23,6 +23,9 @@ cp -r %{_sourcedir}/ctop/manifest.json %{_sourcedir}/ctop/index.html \
 %{_datadir}/cockpit/ctop
 
 %changelog
+* Sat Aug 09 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.1.5-1
+- Fix the box headers (mem, proc, ...) being clipped/unreadable at the top of the middle columns; the v1.1.4 release shipped before this fix landed
+
 * Sat Jul 25 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.1.4-1
 - Align the middle-row columns: the left box stack now starts flush with the proc box (was 16px lower), and its last visible box grows so its bottom is flush with the proc box bottom when the stack fits
 

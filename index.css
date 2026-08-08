@@ -355,8 +355,8 @@ html, body { overflow-x: hidden; }
    it leaves room for the box titles (positioned at top:-9px, otherwise clipped
    by the slots' overflow) AND keeps the two columns aligned — their first boxes
    both start at slot-top + this padding. */
-#slot-left { min-height:0; overflow-y:auto; overflow-x:hidden; padding-top:10px; display:flex; flex-direction:column; gap:6px; }
-#slot-proc { min-height:0; overflow:hidden; padding-top:10px; }
+#slot-left { min-height:0; overflow-y:auto; overflow-x:hidden; padding-top:12px; display:flex; flex-direction:column; gap:6px; }
+#slot-proc { min-height:0; overflow:hidden; padding-top:12px; }
 /* The left column is a flex stack. Flex doesn't collapse margins, so spacing
    comes from the container `gap` and the boxes drop their own vertical margins
    (keeping margin:6px would double every gap and overflow the column). */
