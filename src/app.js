@@ -255,7 +255,17 @@ function updateLeftFill() {
 // (an empty string, i.e. no attribute mutation to observe). It also fires once
 // after first layout, so the initial (pre-layout, all-zero-height) call settles.
 if (slotLeftEl && typeof ResizeObserver !== "undefined") {
-  const ro = new ResizeObserver(() => updateLeftFill());
+  // Defer to the next frame: updateLeftFill() toggles grow-fill on the observed
+  // boxes, resizing them. Doing that straight from the callback re-enters the
+  // observer before it finishes delivering, which Chromium surfaces as the
+  // uncaught "ResizeObserver loop completed with undelivered notifications"
+  // error (GitHub #1). requestAnimationFrame runs the update after delivery.
+  let roPending = false;
+  const ro = new ResizeObserver(() => {
+    if (roPending) return;
+    roPending = true;
+    requestAnimationFrame(() => { roPending = false; updateLeftFill(); });
+  });
   for (const child of slotLeftEl.children) ro.observe(child);
 }
 const boxesBtn = document.getElementById("tb-boxes");
