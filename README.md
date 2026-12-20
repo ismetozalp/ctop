@@ -43,21 +43,68 @@ Click any process for a live CPU sparkline, open sockets, kill/signal, renice, a
 
 ## Install
 
-### System-wide (recommended)
+Cockpit Top is just static files that live in Cockpit's plugin directory
+(`/usr/share/cockpit/ctop` system-wide, or `~/.local/share/cockpit/ctop` for a single
+user). You need a working **Cockpit** first — `cockpit-bridge ≥ 215`; if Cockpit isn't
+installed yet, see the [Cockpit install guide](https://cockpit-project.org/running.html).
+
+### Easiest: via Explorer's plugin manager
+
+If you have the [Explorer](https://github.com/ismetozalp/explorer) plugin installed, you
+can install and update Cockpit Top (and the other plugins listed above) straight from its
+built-in plugin manager — no cloning, unzipping, or `make` needed.
+
+### From a release (recommended)
+
+Download the latest `ctop-<version>.zip` from the
+[Releases page](https://github.com/ismetozalp/ctop/releases/latest), then unpack and
+install it (adjust the version to the file you downloaded):
 
 ```sh
+unzip ctop-1.1.7.zip          # unpacks into a ctop/ folder
+cd ctop
+sudo make install             # copies the plugin to /usr/share/cockpit/ctop
+sudo systemctl try-restart cockpit
+```
+
+No `make` on the host (minimal server)? Copy the files yourself instead of `make install`:
+
+```sh
+cd ctop
+sudo mkdir -p /usr/share/cockpit/ctop
+sudo cp -r manifest.json index.html index.css src VERSION /usr/share/cockpit/ctop/
+sudo systemctl try-restart cockpit
+```
+
+Then reload Cockpit in your browser and open **Tools → Cockpit Top**.
+
+> After the first install you can skip manual upgrades: click the version badge in the
+> toolbar and let the built-in [self-update](#self-update) fetch newer releases for you.
+
+### From source (latest / development)
+
+Needs `git` and `make`:
+
+```sh
+git clone https://github.com/ismetozalp/ctop.git
+cd ctop
 sudo make install
 sudo systemctl try-restart cockpit
 ```
 
-Then reload Cockpit and open **Tools → Cockpit Top**.
-
-### Development (no root)
+For active development, symlink the checkout instead of copying, so edits show up on a
+browser reload (no root needed):
 
 ```sh
 make devel-install     # symlink into ~/.local/share/cockpit/ctop
 # edit, then reload the browser tab
 make devel-uninstall
+```
+
+### Uninstall
+
+```sh
+sudo make uninstall    # or: sudo rm -rf /usr/share/cockpit/ctop
 ```
 
 ### Package for other machines
