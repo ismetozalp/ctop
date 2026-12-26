@@ -17,7 +17,7 @@ A **[btop](https://github.com/aristocratos/btop)-style system monitor as a nativ
 - **CPU** — per-core braille mini-graphs, per-core temps, package temp, frequency, load average, uptime, clock, and the CPU model. A full-width gradient braille graph like btop.
 - **Memory** — used / cached / available / free + swap meters, per-mount usage bars, and per-disk read/write I/O graphs (`loopN` devices — snap images etc. — are hidden by default; *loops* toolbar toggle shows them).
 - **Network** — auto-scaling up/down braille graphs, current rate plus peak (Top) and cumulative (Total).
-- **GPU** — NVIDIA util + VRAM + temperature + power (via `nvidia-smi`), hidden when absent.
+- **GPU** — util + VRAM + temperature + power for **NVIDIA** (via `nvidia-smi`) and **AMD** (via `amd-smi`), auto-detected and hidden when absent.
 - **Sensors** — every hwmon temperature and **fan RPM** beyond the CPU package.
 - **Containers** — live `podman` **and `docker`** container CPU / memory / net I/O, merged into one table (an engine column appears when both are running containers).
 - **Processes** — sortable table (kill / TERM / signal, **renice**), filter/search, **tree** view, a per-PID CPU sparkline, open sockets, and **deep-links** to the process's systemd **Service**, its **Logs**, and its working directory in a **file browser** — Cockpit Files or the [Explorer](https://github.com/ismetozalp/explorer) plugin, auto-detected (the button hides if neither is installed).
@@ -122,7 +122,7 @@ Optional integrations that light up automatically when present:
 
 | Box / feature | Needs |
 |---|---|
-| GPU | `nvidia-smi` |
+| GPU | `nvidia-smi` (NVIDIA) **or** `amd-smi` (AMD, ROCm 6+) — auto-detected |
 | Containers | `podman` and/or `docker` (docker rows use the session user's socket access, else Cockpit admin privilege) |
 | History | an active `pmlogger` + Cockpit's PCP support (bundled in `cockpit-bridge` on RHEL/Fedora; `cockpit-pcp` on some distros) |
 | Sensors / battery | hwmon sensors under `/sys/class/hwmon`, `/sys/class/power_supply` |
