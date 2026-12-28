@@ -17,7 +17,7 @@ A **[btop](https://github.com/aristocratos/btop)-style system monitor as a nativ
 - **CPU** — per-core braille mini-graphs, per-core temps, package temp, frequency, load average, uptime, clock, and the CPU model. A full-width gradient braille graph like btop.
 - **Memory** — used / cached / available / free + swap meters, per-mount usage bars, and per-disk read/write I/O graphs (`loopN` devices — snap images etc. — are hidden by default; *loops* toolbar toggle shows them).
 - **Network** — auto-scaling up/down braille graphs, current rate plus peak (Top) and cumulative (Total).
-- **GPU** — util + VRAM + temperature + power for **NVIDIA** (via `nvidia-smi`) and **AMD** (via `amd-smi`), auto-detected and hidden when absent. Multi-GPU hosts get a panel per GPU.
+- **GPU** — util + VRAM + temperature + power for **NVIDIA** (via `nvidia-smi`) and **AMD** (via `amd-smi`, ROCm 6+), auto-detected and hidden when absent. Multi-GPU hosts get a panel per GPU, discrete and integrated alike — where `amd-smi` reports `N/A` for an integrated GPU, utilization and temperature come from the kernel driver's `/sys` files instead. Values the card genuinely doesn't report show `--` rather than hiding the box.
 - **Sensors** — every hwmon temperature and **fan RPM** beyond the CPU package.
 - **Containers** — live `podman` **and `docker`** container CPU / memory / net I/O, merged into one table (an engine column appears when both are running containers).
 - **Processes** — sortable table (kill / TERM / signal, **renice**), filter/search, **tree** view, a per-PID CPU sparkline, open sockets, and **deep-links** to the process's systemd **Service**, its **Logs**, and its working directory in a **file browser** — Cockpit Files or the [Explorer](https://github.com/ismetozalp/explorer) plugin, auto-detected (the button hides if neither is installed).
@@ -40,6 +40,25 @@ Pick any btop theme from the toolbar — colors, gradients, and background recol
 Click any process for a live CPU sparkline, open sockets, kill/signal, renice, and jump straight to its **Service**, **Logs**, or **cwd** in Cockpit.
 
 ![Process detail](docs/screenshots/ctop-process.png)
+
+### GPUs — NVIDIA and AMD
+
+Every GPU gets its own panel with utilization, VRAM, temperature and power. NVIDIA cards
+are read through `nvidia-smi` and AMD cards through `amd-smi` (ROCm 6+); whichever is
+installed is detected on startup, and the box hides itself when neither is.
+
+![AMD multi-GPU panels](docs/screenshots/ctop-amd-gpu.png)
+
+Above: two discrete Radeon AI PRO R9700s plus the CPU's integrated Radeon Graphics on one
+host. `amd-smi monitor` returns `N/A` for an integrated GPU's utilization and temperature,
+so Cockpit Top falls back to the AMD kernel driver's own files — `gpu_busy_percent` and
+`hwmon/temp1_input` under the card's PCI device — which is where `nvtop` gets them too.
+Power stays `--` for integrated GPUs on purpose: the driver's power reading there covers
+the whole CPU package, so showing it as GPU power would be misleading.
+
+Screenshot by [@kotherbadushah](https://github.com/kotherbadushah) (see
+[issue #3](https://github.com/ismetozalp/ctop/issues/3)) — thank you for testing the AMD
+path on real multi-GPU hardware.
 
 ## Install
 
@@ -122,7 +141,7 @@ Optional integrations that light up automatically when present:
 
 | Box / feature | Needs |
 |---|---|
-| GPU | `nvidia-smi` (NVIDIA) **or** `amd-smi` (AMD, ROCm 6+) — auto-detected |
+| GPU | `nvidia-smi` (NVIDIA) **or** `amd-smi` (AMD, ROCm 6+) — auto-detected; integrated AMD GPUs also read `gpu_busy_percent` / hwmon under `/sys` |
 | Containers | `podman` and/or `docker` (docker rows use the session user's socket access, else Cockpit admin privilege) |
 | History | an active `pmlogger` + Cockpit's PCP support (bundled in `cockpit-bridge` on RHEL/Fedora; `cockpit-pcp` on some distros) |
 | Sensors / battery | hwmon sensors under `/sys/class/hwmon`, `/sys/class/power_supply` |
