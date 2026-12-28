@@ -5,7 +5,7 @@ import { theme } from "../theme.js";
 import { humanize } from "../humanize.js";
 import { RingBuffer } from "../ringbuffer.js";
 import { settings } from "../settings.js";
-import { parseNvidiaCsv, parseAmdMonitorJson, parseAmdNames } from "../gpuparse.js";
+import { parseNvidiaCsv, parseAmdMonitorJson, parseAmdNames, parseAmdBdfs, parseAmdSysfs } from "../gpuparse.js";
 
 const scale = (c) => settings.get("tempScale") === "F" ? { v: c * 9 / 5 + 32, u: "°F" } : { v: c, u: "°C" };
 
@@ -70,6 +70,16 @@ class GpuPanel {
   }
 }
 
+// Prints "<pci address> <busy %> <millidegrees C>" per GPU, "-" for unreadable values.
+// $1 is the PCI devices directory, the rest are PCI addresses.
+export const AMD_SYSFS_SCRIPT = `
+root=$1; shift
+for bdf; do
+  busy=$(cat "$root/$bdf/gpu_busy_percent" 2>/dev/null)
+  temp=$(cat "$root/$bdf"/hwmon/hwmon*/temp1_input 2>/dev/null | head -n1)
+  echo "$bdf \${busy:--} \${temp:--}"
+done`;
+
 export class GpuBox {
   constructor(root) { this.root = root; }
   mount() {
@@ -83,6 +93,7 @@ export class GpuBox {
     this._inFlight = false;
     this._vendor = null;   // "nvidia" | "amd" | null (probe both while unknown)
     this._amdNames = null; // cached index → product name (amd-smi has no name in monitor)
+    this._amdBdfs = null;  // cached index → PCI address, looked up when first needed
     this._refresh();
     this._timer = setInterval(() => this._refresh(), 2000);
   }
@@ -120,6 +131,9 @@ export class GpuBox {
     return window.cockpit.spawn(["amd-smi", "monitor", "--json"], { err: "message" })
       .then((out) => {
         const gpus = parseAmdMonitorJson(out);
+        return gpus && this._amdFillGaps(gpus);
+      })
+      .then((gpus) => {
         if (!gpus) return null;
         const named = () => {
           for (const g of gpus) g.name = this._amdNames.get(g.index) || "AMD GPU";
@@ -132,6 +146,32 @@ export class GpuBox {
           .catch(() => { this._amdNames = new Map(); return named(); });
       })
       .catch(() => null);
+  }
+
+  // amd-smi monitor reports N/A for an integrated GPU's utilization and temperature,
+  // though the kernel exposes both. Read them there, for the GPUs that need it. Power
+  // is left alone: for integrated GPUs the kernel's figure includes the CPU.
+  async _amdFillGaps(gpus) {
+    const gaps = gpus.filter((g) => !Number.isFinite(g.util) || !Number.isFinite(g.tempC));
+    if (!gaps.length) return gpus;
+    const { spawn } = window.cockpit;
+    try {
+      if (!this._amdBdfs) {
+        this._amdBdfs = await spawn(["amd-smi", "list", "--json"], { err: "message" })
+          .then(parseAmdBdfs, () => new Map());
+      }
+      const bdfs = gaps.map((g) => this._amdBdfs.get(g.index)).filter(Boolean);
+      if (!bdfs.length) return gpus;
+      const readings = parseAmdSysfs(await spawn(
+        ["sh", "-c", AMD_SYSFS_SCRIPT, "sh", "/sys/bus/pci/devices", ...bdfs], { err: "message" }));
+      for (const g of gaps) {
+        const r = readings.get(this._amdBdfs.get(g.index));
+        if (!r) continue;
+        if (!Number.isFinite(g.util)) g.util = r.util;
+        if (!Number.isFinite(g.tempC)) g.tempC = r.tempC;
+      }
+    } catch { /* best-effort: the missing values stay "--" */ }
+    return gpus;
   }
 
   _render(gpus) {

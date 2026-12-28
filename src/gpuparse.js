@@ -192,3 +192,24 @@ export function parseAmdNames(jsonText) {
   }
   return names;
 }
+
+// Parse `amd-smi list --json` into a Map of GPU index → PCI address ("0000:7e:00.0").
+export function parseAmdBdfs(jsonText) {
+  const bdfs = new Map();
+  for (const { index, gpu } of amdGpus(jsonText)) {
+    const bdf = String(gpu.bdf).toLowerCase();
+    if (/^[0-9a-f]{4,}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$/.test(bdf)) bdfs.set(index, bdf);
+  }
+  return bdfs;
+}
+
+// Parse "<pci address> <busy %> <millidegrees C>" lines ("-" = unreadable) into a
+// Map of PCI address → { util, tempC }.
+export function parseAmdSysfs(out) {
+  const readings = new Map();
+  for (const line of String(out).split("\n")) {
+    const [bdf, util, milliC] = line.trim().split(/\s+/);
+    if (bdf) readings.set(bdf, { util: num(util), tempC: num(milliC) / 1000 });
+  }
+  return readings;
+}

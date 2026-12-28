@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseNvidiaCsv, parseAmdMonitorJson, parseAmdNames } from "../src/gpuparse.js";
+import { parseNvidiaCsv, parseAmdMonitorJson, parseAmdNames, parseAmdBdfs, parseAmdSysfs } from "../src/gpuparse.js";
 
 const MiB = 1048576, GiB = 1073741824;
 
@@ -166,4 +166,18 @@ test("amd names: each GPU keeps its own name, bare list or gpu_data wrapper", ()
   const want = list.map((g) => [g.gpu, g.asic.market_name]);
   assert.deepEqual([...parseAmdNames(JSON.stringify(list))], want);
   assert.deepEqual([...parseAmdNames(JSON.stringify({ gpu_data: list }))], want);
+});
+
+// ── AMD: kernel readings for what `monitor` leaves N/A (#3) ───────────────────
+test("amd bdfs: maps GPU index to PCI address, ignoring anything else", () => {
+  const json = JSON.stringify([{ gpu: 0, bdf: "0000:03:00.0" }, { gpu: 1, bdf: "N/A" }, { gpu: 2, bdf: "0000:7E:00.0" }]);
+  assert.deepEqual([...parseAmdBdfs(json)], [[0, "0000:03:00.0"], [2, "0000:7e:00.0"]]);
+  assert.equal(parseAmdBdfs("nope").size, 0);
+});
+
+test("amd sysfs: busy % and millidegrees, unreadable values are NaN", () => {
+  const m = parseAmdSysfs("0000:7e:00.0 2 46000\n0000:03:00.0 - -\n");
+  assert.deepEqual(m.get("0000:7e:00.0"), { util: 2, tempC: 46 });
+  assert.deepEqual(m.get("0000:03:00.0"), { util: NaN, tempC: NaN });
+  assert.equal(parseAmdSysfs("").size, 0);
 });
