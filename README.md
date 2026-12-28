@@ -61,7 +61,7 @@ Download the latest `ctop-<version>.zip` from the
 install it (adjust the version to the file you downloaded):
 
 ```sh
-unzip ctop-1.2.1.zip          # unpacks into a ctop/ folder
+unzip ctop-1.2.2.zip          # unpacks into a ctop/ folder
 cd ctop
 sudo make install             # copies the plugin to /usr/share/cockpit/ctop
 sudo systemctl try-restart cockpit

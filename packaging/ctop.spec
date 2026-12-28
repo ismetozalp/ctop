@@ -1,5 +1,5 @@
 Name:           cockpit-ctop
-Version:        1.2.1
+Version:        1.2.2
 Release:        1%{?dist}
 Summary:        btop-style system monitor for Cockpit
 License:        Apache-2.0
@@ -23,6 +23,9 @@ cp -r %{_sourcedir}/ctop/manifest.json %{_sourcedir}/ctop/index.html \
 %{_datadir}/cockpit/ctop
 
 %changelog
+* Mon Dec 28 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.2.2-1
+- Show temperature and utilization for integrated AMD GPUs.
+
 * Mon Dec 28 2026 ismetozalp <ismetozalp@users.noreply.github.com> - 1.2.1-1
 - GPU box shows every GPU on multi-GPU hosts (AMD and NVIDIA), one panel each.
 
