@@ -186,12 +186,14 @@ html, body { margin:0; height:100%; background:var(--th-bg, var(--bg)); color:va
 /* gpuBox */
 /* src/boxes/gpuBox.extra.css */
 .gpu-box { --box:#4b6c6c; }
+.gpu-panels { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:8px 24px; }
+.gpu-panel { min-width:0; }
 .gpu-header { display:flex; align-items:center; margin-bottom:2px; }
 .gpu-name { color:#ccc; font-weight:bold; }
 .gpu-row { display:flex; align-items:center; gap:6px; margin:1px 0; }
-.gpu-label { width:40px; color:#606060; }
-.gpu-util-meter, .gpu-mem-meter { flex:0 0 240px; height:12px; }
-.gpu-util-pct, .gpu-mem-val { color:#ccc; }
+.gpu-label { flex:0 0 40px; color:#606060; }
+.gpu-util-meter, .gpu-mem-meter { flex:0 1 240px; min-width:0; height:12px; }
+.gpu-util-pct, .gpu-mem-val { color:#ccc; white-space:nowrap; }
 .gpu-graph { width:100%; height:24px; display:block; margin:2px 0; }
 .gpu-misc-row { justify-content:space-between; color:#ccc; }
 .gpu-temp, .gpu-power { color:#ccc; }

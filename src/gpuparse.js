@@ -1,8 +1,8 @@
 // src/gpuparse.js — pure GPU-telemetry parsers, framework-free so they can be
 // unit-tested without a browser or real hardware.
 //
-// Every parser returns a common shape (or null when the output is unusable):
-//   { name?, util, memUsedBytes, memTotalBytes, tempC, powerW }
+// The metric parsers return one entry per GPU (or null when the output is unusable):
+//   [{ index, name?, util, memUsedBytes, memTotalBytes, tempC, powerW }, …]
 // Numbers that couldn't be read come back as NaN; the GPU box renders those as
 // "--" rather than hiding the whole box.
 
@@ -12,25 +12,31 @@ const num = (s) => { const n = parseFloat(s); return Number.isFinite(n) ? n : Na
 // nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,
 //            temperature.gpu,power.draw --format=csv,noheader,nounits
 // → "GeForce GTX 1080, 12, 1024, 8192, 55, 60.5"  (mem in MiB)
+// One line per GPU, in index order.
 export function parseNvidiaCsv(out) {
-  const line = String(out == null ? "" : out).split("\n").find((l) => l.trim().length > 0);
-  if (!line) return null;
-  const f = line.split(",").map((s) => s.trim());
-  if (f.length < 6) return null;
-  const memUsedMiB = num(f[2]);
-  const memTotalMiB = num(f[3]);
-  return {
-    name: f[0] || "GPU",
-    util: num(f[1]),
-    memUsedBytes: Number.isFinite(memUsedMiB) ? memUsedMiB * 1048576 : NaN,
-    memTotalBytes: Number.isFinite(memTotalMiB) ? memTotalMiB * 1048576 : NaN,
-    tempC: num(f[4]),
-    powerW: num(f[5]),
-  };
+  const lines = String(out == null ? "" : out).split("\n").filter((l) => l.trim().length > 0);
+  const gpus = [];
+  lines.forEach((line, index) => {
+    const f = line.split(",").map((s) => s.trim());
+    if (f.length < 6) return;
+    const memUsedMiB = num(f[2]);
+    const memTotalMiB = num(f[3]);
+    gpus.push({
+      index,
+      name: f[0] || "GPU",
+      util: num(f[1]),
+      memUsedBytes: Number.isFinite(memUsedMiB) ? memUsedMiB * 1048576 : NaN,
+      memTotalBytes: Number.isFinite(memTotalMiB) ? memTotalMiB * 1048576 : NaN,
+      tempC: num(f[4]),
+      powerW: num(f[5]),
+    });
+  });
+  return gpus.length ? gpus : null;
 }
 
 // ── AMD (amd-smi --json) ────────────────────────────────────────────────────
-// amd-smi's JSON is an array of per-GPU objects (`{ "gpu": 0, ... }`) whose
+// amd-smi's JSON is an array of per-GPU objects (`{ "gpu": 0, ... }`), which some
+// subcommands/versions wrap as `{ "gpu_data": [...] }`, whose
 // metric values are either plain numbers or `{ "value": N, "unit": "..." }`
 // wrappers. The exact key names and nesting vary between amd-smi versions and
 // between `monitor` and `metric`, so instead of parsing fixed positions we flatten
@@ -81,17 +87,26 @@ function collectLeaves(node, path, out) {
   }
 }
 
-function firstGpu(data) {
-  let gpu = data;
-  if (Array.isArray(data)) gpu = data.find((d) => d && typeof d === "object") || data[0];
-  return (gpu && typeof gpu === "object") ? gpu : null;
+// Parse amd-smi JSON into [{ index, gpu }], one per physical GPU. Partitioned GPUs
+// emit extra rows with the same "gpu" id; the first one carries the card's metrics.
+function amdGpus(jsonText) {
+  let data;
+  try { data = JSON.parse(jsonText); } catch { return []; }
+  if (data && Array.isArray(data.gpu_data)) data = data.gpu_data;
+  const seen = new Map();
+  (Array.isArray(data) ? data : [data]).forEach((gpu, i) => {
+    if (!gpu || typeof gpu !== "object") return;
+    const index = Number.isInteger(gpu.gpu) ? gpu.gpu : i;
+    if (!seen.has(index)) seen.set(index, { index, gpu });
+  });
+  return [...seen.values()];
 }
 
 function findUtil(leaves) {
   // Graphics-engine utilization (%). Prefer a "gfx"/"graphics" leaf; fall back to
-  // any percentage that isn't memory/encoder/decoder/clock/voltage.
+  // any percentage that isn't memory/encoder/decoder/clock/voltage/throttling.
   const pctish = leaves.filter((l) => l.unit === "%" || /util|activity|usage|busy/.test(l.path));
-  const notOther = (l) => !/mem|umc|vcn|enc|dec|jpeg|clk|clock|volt/.test(l.path);
+  const notOther = (l) => !/mem|vram|viol|umc|vcn|enc|dec|jpeg|clk|clock|volt/.test(l.path);
   const gfx = pctish.filter((l) => /gfx|graphic/.test(l.path) && notOther(l));
   const best = gfx[0] || pctish.filter(notOther)[0];
   if (!best) return NaN;
@@ -125,32 +140,28 @@ function findVram(leaves) {
 }
 
 // Parse the JSON of `amd-smi monitor --json` (or any amd-smi --json metrics) for
-// the first GPU. Returns null only when nothing parseable is found.
+// every GPU. Returns null only when nothing parseable is found.
 export function parseAmdMonitorJson(jsonText) {
-  let data;
-  try { data = JSON.parse(jsonText); } catch { return null; }
-  const gpu = firstGpu(data);
-  if (!gpu) return null;
-  const leaves = [];
-  collectLeaves(gpu, "", leaves);
-  if (!leaves.length) return null;
-  const vram = findVram(leaves);
-  return {
-    util: findUtil(leaves),
-    memUsedBytes: vram.used,
-    memTotalBytes: vram.total,
-    tempC: findTemp(leaves),
-    powerW: findPower(leaves),
-  };
+  const gpus = [];
+  for (const { index, gpu } of amdGpus(jsonText)) {
+    const leaves = [];
+    collectLeaves(gpu, "", leaves);
+    if (!leaves.length) continue;
+    const vram = findVram(leaves);
+    gpus.push({
+      index,
+      util: findUtil(leaves),
+      memUsedBytes: vram.used,
+      memTotalBytes: vram.total,
+      tempC: findTemp(leaves),
+      powerW: findPower(leaves),
+    });
+  }
+  return gpus.length ? gpus : null;
 }
 
-// Parse `amd-smi static --asic --json` (or similar) for a human-readable GPU name.
-// Prefers market_name, then product_name, then a plain "name". Returns null if none.
-export function parseAmdName(jsonText) {
-  let data;
-  try { data = JSON.parse(jsonText); } catch { return null; }
-  const gpu = firstGpu(data);
-  if (!gpu) return null;
+// Prefers market_name, then product_name, then a plain "name". Null if none.
+function amdName(gpu) {
   const hits = { market: null, product: null, name: null };
   const walk = (node) => {
     if (node == null || typeof node !== "object") return;
@@ -169,4 +180,15 @@ export function parseAmdName(jsonText) {
   };
   walk(gpu);
   return hits.market || hits.product || hits.name || null;
+}
+
+// Parse `amd-smi static --asic --json` (or similar) into a Map of GPU index →
+// human-readable name. GPUs without a usable name are left out.
+export function parseAmdNames(jsonText) {
+  const names = new Map();
+  for (const { index, gpu } of amdGpus(jsonText)) {
+    const name = amdName(gpu);
+    if (name) names.set(index, name);
+  }
+  return names;
 }
