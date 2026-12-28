@@ -5,3 +5,4 @@ dist/
 test/e2e/out/
 docs/superpowers/
 ctop-*.zip
+RELEASE_NOTES_*.md
